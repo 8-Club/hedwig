@@ -63,9 +63,9 @@ import (
 
 const (
 	// currentVersion is the current API/protocol version
-	currentVersion = "0.24"
+	currentVersion = "0.25"
 	// minSupportedVersion is the minimum supported API version
-	minSupportedVersion = "0.19"
+	minSupportedVersion = "0.20"
 
 	// idleSessionTimeout defines duration of being idle before terminating a session.
 	idleSessionTimeout = time.Second * 55
@@ -767,7 +767,7 @@ func main() {
 	}
 
 	sspath := *serverStatusPath
-	if sspath == "" || sspath == "-" {
+	if sspath == "" {
 		sspath = config.ServerStatusPath
 	}
 	if sspath != "" && sspath != "-" {
@@ -786,6 +786,8 @@ func main() {
 		mux.Handle(config.ApiPath+"v0/file/s/", gh.CompressHandler(http.HandlerFunc(largeFileServeHTTP)))
 		logs.Info.Println("Large media handling enabled", config.Media.UseHandler)
 	}
+	// Handle avatar changes reported by CoS, authenticated as a root user.
+	mux.HandleFunc(config.ApiPath+"v0/internal/avatar-updated", serveAvatarUpdated)
 
 	if staticMountPoint != "/" {
 		// Serve json-formatted 404 for all other URLs
