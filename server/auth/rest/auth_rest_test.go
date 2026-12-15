@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
+
+	"github.com/tinode/chat/server/logs"
 )
 
 func newTestServer(t *testing.T, check func(r *http.Request)) *httptest.Server {
@@ -68,4 +71,9 @@ func TestCallEndpointWithoutAuthToken(t *testing.T) {
 	if v := got.Get("Authorization"); v != "" {
 		t.Errorf("Authorization = %q, want empty", v)
 	}
+}
+
+func TestMain(m *testing.M) {
+	logs.Init(os.Stderr, "stdFlags")
+	os.Exit(m.Run())
 }

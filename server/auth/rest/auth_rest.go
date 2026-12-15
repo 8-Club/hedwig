@@ -3,11 +3,14 @@ package rest
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -123,6 +126,13 @@ func (a *authenticator) Init(jsonconf json.RawMessage, name string) error {
 	a.headers = config.Headers
 	a.authToken = config.AuthToken
 
+	authInHeaders := false
+	for key := range a.headers {
+		authInHeaders = authInHeaders || strings.EqualFold(key, "Authorization")
+	}
+	logs.Info.Printf("auth_rest: pid=%d server_url=%s auth_token %s, headers=%d authorization_in_headers=%t",
+		os.Getpid(), a.serverUrl, tokenFingerprint(a.authToken), len(a.headers), authInHeaders)
+
 	return nil
 }
 
@@ -158,16 +168,19 @@ func (a *authenticator) callEndpoint(endpoint string, rec *auth.Rec, secret []by
 	if a.authToken != "" {
 		httpReq.Header.Set("Authorization", "Bearer "+a.authToken)
 	}
+	logs.Info.Printf("auth_rest: %s Authorization %s", urlToCall, headerFingerprint(httpReq.Header.Get("Authorization")))
 
 	// Send payload to server using default HTTP client.
 	post, err := http.DefaultClient.Do(httpReq)
 	if err != nil {
+		logs.Warn.Printf("auth_rest: %s failed: %v", urlToCall, err)
 		return nil, err
 	}
 	defer post.Body.Close()
 
 	// Check HTTP status response. Must be 2xx.
 	if post.StatusCode < http.StatusOK || post.StatusCode >= http.StatusMultipleChoices {
+		logs.Warn.Printf("auth_rest: %s returned %s", urlToCall, post.Status)
 		return nil, errors.New("unexpected HTTP response " + post.Status)
 	}
 
@@ -338,4 +351,22 @@ func (authenticator) GetRealName() string {
 
 func init() {
 	store.RegisterAuthScheme(realName, &authenticator{})
+}
+
+// tokenFingerprint describes a secret for logs without revealing it.
+func tokenFingerprint(token string) string {
+	if token == "" {
+		return "not set"
+	}
+	sum := sha256.Sum256([]byte(token))
+	return fmt.Sprintf("len=%d sha256=%x bearer_prefix=%t", len(token), sum[:4], strings.HasPrefix(token, "Bearer "))
+}
+
+// headerFingerprint splits the header the way CoS does: scheme, first space, token.
+func headerFingerprint(header string) string {
+	if header == "" {
+		return "not set"
+	}
+	scheme, token, _ := strings.Cut(header, " ")
+	return fmt.Sprintf("bearer_scheme=%t token %s", strings.EqualFold(scheme, "bearer"), tokenFingerprint(token))
 }
