@@ -47,9 +47,10 @@ changed"). The name is a nod to Hedwig, the owl that carries messages.
   older 8club line from before the rebase (it has `push/rest` but not the later changes).
   Upstream has moved on since the base (security fixes, an `auth_rest` fix, pgx v5; see
   `git log HEAD..origin/master`). Pulling upstream means rebasing 8club's commits
-  (`git log cc3a133e..HEAD`) onto newer Tinode. Expect two overlaps: upstream already has
-  the same nil-`Extra` fix in `session.go` (drop 8club's `93db3923`), and upstream's
-  `87f66976` rewrites `Authenticate` in the `auth_rest.go` 8club changed.
+  (`git log cc3a133e..HEAD`) onto newer Tinode. Expect two overlaps: upstream's `2df008b1`
+  is the same nil-`Extra` fix in `session.go` (drop 8club's `93db3923`), and upstream's
+  `c310c5c8` adds `httpClient` (5 s timeout) to `auth_rest.go`, on the same lines as 8club's
+  Bearer change (`28972ee8`). Keep `a.httpClient` when resolving, or the timeout is lost.
 - **Keep 8club changes small and separate** from upstream files so rebases stay easy: new
   files (`hdl_internal.go`, `push/rest/`) over edits to Tinode's own.
 
@@ -134,7 +135,7 @@ flowchart TB
 4. CoS answers `checkunique`, `add`, `upd`, `gen` and `del` with `{"err": "unsupported"}`, so
    accounts are only made through `auth`, and Tinode refuses to delete a user (405 from the
    auth records step in `user.go`; with `permanent_accounts` on, a user deleting themselves
-   gets 403 before that): chat accounts can't be deleted through Hedwig.
+   gets 422 before that): chat accounts can't be deleted through Hedwig.
 5. `rtagns` returns the restricted tag namespaces `rest` and `email`, plus a regex
    (`^[a-z0-9_]{3,8}$`) for `rest:` search tags. Hedwig calls it **once at startup** and
    caches it; if the call fails the server exits.
